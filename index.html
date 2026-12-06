@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#075e54">
+<title>My Chat</title>
+<style>
+:root{--green:#075e54;--green2:#128c7e;--bg:#e9edef;--panel:#fff;--text:#111b21;--muted:#667781;--line:#e7e9eb;--soft:#f0f2f5}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,"Noto Sans Bengali",sans-serif;background:var(--bg);color:var(--text)}
+button,input,textarea{font:inherit}button{cursor:pointer;border:0}
+.app{max-width:1100px;height:100dvh;min-height:560px;margin:auto;background:var(--panel);display:flex;overflow:hidden;box-shadow:0 0 25px #0001}
+.sidebar{width:360px;max-width:42%;border-right:1px solid var(--line);display:flex;flex-direction:column}
+.top{height:62px;background:#f0f2f5;display:flex;align-items:center;justify-content:space-between;padding:0 16px;flex-shrink:0}
+.brand{font-weight:800;color:var(--green);font-size:20px}.actions{display:flex;gap:8px}.iconbtn{background:transparent;color:#54656f;font-size:20px;padding:8px;border-radius:50%}.iconbtn:hover{background:#e3e7e9}
+.search{padding:10px 12px;background:#fff}.search input{width:100%;border:0;outline:0;background:#f0f2f5;border-radius:9px;padding:12px 14px}
+.tabs{display:flex;border-bottom:1px solid var(--line)}.tab{flex:1;padding:12px 3px;background:#fff;color:var(--muted);font-weight:600}.tab.active{color:var(--green);border-bottom:3px solid var(--green)}
+.list{overflow:auto;flex:1}.person{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid #f1f2f3;cursor:pointer}.person:hover,.person.selected{background:#f0f2f5}
+.avatar{width:48px;height:48px;border-radius:50%;background:#d8eee9;color:var(--green);display:grid;place-items:center;font-weight:800;font-size:18px;flex-shrink:0;overflow:hidden}.avatar img{width:100%;height:100%;object-fit:cover}
+.personinfo{min-width:0;flex:1}.personname{font-weight:700;margin-bottom:5px}.preview{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.main{flex:1;display:flex;flex-direction:column;min-width:0;background:#efeae2}
+.welcome{margin:auto;text-align:center;color:var(--muted);padding:25px}.welcome h2{color:var(--green)}
+.chathead{height:62px;background:#f0f2f5;display:flex;align-items:center;gap:12px;padding:0 16px;flex-shrink:0}.chathead .title{font-weight:700;flex:1}.chathead small{display:block;color:var(--muted);font-weight:400;margin-top:4px}
+.messages{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:9px;background-color:#efeae2;background-image:radial-gradient(#d7d0c6 0.6px,transparent .6px);background-size:16px 16px}
+.bubble{max-width:min(78%,430px);padding:9px 11px;border-radius:9px;background:#fff;box-shadow:0 1px 1px #0001;align-self:flex-start;overflow-wrap:anywhere}
+.bubble.mine{background:#d9fdd3;align-self:flex-end}.time{display:block;text-align:right;font-size:10px;color:#667781;margin-top:5px}
+.composer{display:flex;align-items:center;gap:8px;padding:10px;background:#f0f2f5}.composer input{flex:1;min-width:0;border:0;outline:0;border-radius:24px;padding:13px 16px;background:#fff}.send{width:44px;height:44px;border-radius:50%;background:var(--green);color:#fff;font-size:19px}
+.hidden{display:none!important}.panel{padding:18px;overflow:auto;background:#fff;flex:1}.panel h2{margin-top:0;color:var(--green)}.field{display:block;width:100%;padding:12px;margin:8px 0 14px;border:1px solid #d7dcdf;border-radius:8px;outline-color:var(--green)}.primary{background:var(--green);color:#fff;border-radius:8px;padding:12px 16px;font-weight:700}.secondary{background:#e7f3f1;color:var(--green);border-radius:8px;padding:10px 13px;font-weight:700}.row{display:flex;gap:8px;align-items:center}.statusitem{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}.ring{border:3px solid #25a56a;padding:3px;border-radius:50%}.muted{color:var(--muted);font-size:13px}.empty{text-align:center;color:var(--muted);padding:35px 10px}
+.login{position:fixed;inset:0;background:#e9edef;display:grid;place-items:center;padding:18px;z-index:5}.loginbox{background:white;padding:25px;border-radius:14px;width:min(420px,100%);box-shadow:0 8px 35px #0002}.loginbox h1{color:var(--green);margin:0 0 8px}.loginbox p{color:var(--muted);line-height:1.5}
+@media(max-width:650px){.app{height:100dvh}.sidebar{width:100%;max-width:none;border:0}.main{display:none}.app.chat-open .sidebar{display:none}.app.chat-open .main{display:flex}.chathead .back{display:block!important}.top{height:58px}.sidebar .brand{font-size:19px}}
+.back{display:none}
+</style>
+</head>
+<body>
+<div class="login" id="login">
+ <div class="loginbox">
+  <h1>Tanvir Chat</h1><p>একটি সহজ মেসেজিং ওয়েবসাইটের ডেমো। আপনার নাম দিয়ে প্রবেশ করুন।</p>
+  <label class="muted">আপনার নাম</label><input class="field" id="loginName" placeholder="নাম লিখুন" maxlength="30">
+  <label class="muted">ইমেইল (ডেমোর জন্য ঐচ্ছিক)</label><input class="field" id="loginEmail" type="email" placeholder="name@example.com">
+  <button class="primary" style="width:100%" onclick="enterApp()">প্রবেশ করুন</button>
+  <p class="muted">নোট: এটি এখন লোকাল ডেমো; আসল অনলাইন অ্যাকাউন্ট নয়।</p>
+ </div>
+</div>
+<div class="app" id="app">
+ <aside class="sidebar">
+  <header class="top"><div class="brand">My Chat</div><div class="actions">
+   <button class="iconbtn" title="নতুন চ্যাট" onclick="showPanel('contacts')">✎</button>
+   <button class="iconbtn" title="নতুন গ্রুপ" onclick="newGroup()">＋</button>
+   <button class="iconbtn" title="প্রোফাইল" onclick="showPanel('profile')">⋮</button>
+  </div></header>
+  <div class="search"><input id="search" placeholder="চ্যাট খুঁজুন..." oninput="renderList()"></div>
+  <div class="tabs">
+   <button class="tab active" data-tab="chats" onclick="switchTab('chats',this)">চ্যাট</button>
+   <button class="tab" data-tab="status" onclick="switchTab('status',this)">স্ট্যাটাস</button>
+   <button class="tab" data-tab="groups" onclick="switchTab('groups',this)">গ্রুপ</button>
+  </div>
+  <div class="list" id="list"></div>
+ </aside>
+ <main class="main" id="main">
+  <div class="welcome" id="welcome"><div style="font-size:55px">💬</div><h2>My Chat</h2><p>বাম পাশ থেকে একটি চ্যাট নির্বাচন করুন<br>অথবা নতুন চ্যাট শুরু করুন।</p></div>
+  <section id="chatview" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
+   <header class="chathead"><button class="iconbtn back" onclick="closeChat()">‹</button><div class="avatar" id="chatAvatar">T</div><div class="title"><span id="chatName">Chat</span><small id="chatSub">অনলাইন</small></div><button class="iconbtn" title="কল (পরে যোগ হবে)" onclick="alert('অডিও ও ভিডিও কল পরবর্তী সংস্করণে যোগ করা হবে।')">☎</button><button class="iconbtn" title="আরও" onclick="showPanel('profile')">⋮</button></header>
+   <div class="messages" id="messages"></div>
+   <div class="composer"><button class="iconbtn" onclick="document.getElementById('fileInput').click()">＋</button><input id="messageInput" placeholder="মেসেজ লিখুন..." onkeydown="if(event.key==='Enter')sendMessage()"><input id="fileInput" type="file" accept="image/*,video/*" hidden onchange="sendFile(this)"><button class="send" onclick="sendMessage()">➤</button></div>
+  </section>
+  <section id="panel" class="panel hidden"></section>
+ </main>
+</div>
+<script>
+const seed=[
+ {id:'s1',name:'সাপোর্ট',type:'person',last:'স্বাগতম! এটি একটি ডেমো চ্যাট।'},
+ {id:'s2',name:'বন্ধু',type:'person',last:'কেমন আছো?'},
+ {id:'s3',name:'পরিবার',type:'group',last:'সবাই ভালো আছো তো?'}
+];
+let data=JSON.parse(localStorage.getItem('tanvirchat-data')||'null')||seed;
+let active=null,tab='chats',user=localStorage.getItem('tanvirchat-user')||'';
+function save(){localStorage.setItem('tanvirchat-data',JSON.stringify(data))}
+function enterApp(){const n=document.getElementById('loginName').value.trim();if(!n){alert('আপনার নাম লিখুন');return}user=n;localStorage.setItem('tanvirchat-user',user);document.getElementById('login').classList.add('hidden');renderList()}
+if(user){document.getElementById('login').classList.add('hidden')}
+function switchTab(t,el){tab=t;document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));el.classList.add('active');renderList()}
+function renderList(){const q=(document.getElementById('search').value||'').toLowerCase();const list=document.getElementById('list');list.innerHTML='';
+ if(tab==='status'){list.innerHTML=`<div class="statusitem"><div class="ring"><div class="avatar"> ${escapeHtml((user||'T')[0])} </div></div><div><b>আমার স্ট্যাটাস</b><div class="muted">নতুন আপডেট যোগ করুন</div></div><button class="secondary" onclick="addStatus()">＋</button></div>`+(JSON.parse(localStorage.getItem('tanvirchat-status')||'[]').map(s=>`<div class="statusitem"><div class="ring"><div class="avatar">${escapeHtml(s.name[0])}</div></div><div><b>${escapeHtml(s.name)}</b><div class="muted">${escapeHtml(s.text)}</div></div></div>`).join('')||'<div class="empty">এখনো কোনো স্ট্যাটাস নেই</div>');return}
+ const items=data.filter(x=>(tab==='groups'?x.type==='group':x.type!=='group')&&x.name.toLowerCase().includes(q));
+ list.innerHTML=items.map(x=>`<div class="person ${active===x.id?'selected':''}" onclick="openChat('${x.id}')"><div class="avatar">${escapeHtml(x.name[0])}</div><div class="personinfo"><div class="personname">${escapeHtml(x.name)}</div><div class="preview">${escapeHtml(x.last||'নতুন চ্যাট')}</div></div></div>`).join('')||'<div class="empty">কোনো চ্যাট পাওয়া যায়নি</div>';
+}
+function openChat(id){active=id;const x=data.find(a=>a.id===id);if(!x)return;document.getElementById('app').classList.add('chat-open');document.getElementById('welcome').classList.add('hidden');document.getElementById('panel').classList.add('hidden');document.getElementById('chatview').classList.remove('hidden');document.getElementById('chatName').textContent=x.name;document.getElementById('chatAvatar').textContent=x.name[0];document.getElementById('chatSub').textContent=x.type==='group'?'গ্রুপ':'ডেমো চ্যাট';renderMessages();renderList()}
+function closeChat(){document.getElementById('app').classList.remove('chat-open');document.getElementById('chatview').classList.add('hidden');document.getElementById('welcome').classList.remove('hidden');active=null}
+function renderMessages(){const x=data.find(a=>a.id===active);const box=document.getElementById('messages');box.innerHTML=(x.messages||[]).map(m=>`<div class="bubble ${m.mine?'mine':''}">${m.file?`<div>📎 ${escapeHtml(m.file)}</div>`:escapeHtml(m.text)}<span class="time">${m.time}</span></div>`).join('')||'<div class="empty">এখনো কোনো মেসেজ নেই। প্রথম মেসেজটি লিখুন।</div>';box.scrollTop=box.scrollHeight}
+function sendMessage(){const input=document.getElementById('messageInput'),v=input.value.trim();if(!v||!active)return;const x=data.find(a=>a.id===active);x.messages=x.messages||[];x.messages.push({text:v,mine:true,time:new Date().toLocaleTimeString('bn-BD',{hour:'2-digit',minute:'2-digit'})});x.last=v;input.value='';save();renderMessages();renderList()}
+function sendFile(el){if(!el.files[0]||!active)return;const x=data.find(a=>a.id===active);x.messages=x.messages||[];x.messages.push({text:'',file:el.files[0].name,mine:true,time:new Date().toLocaleTimeString('bn-BD',{hour:'2-digit',minute:'2-digit'})});x.last='📎 '+el.files[0].name;save();renderMessages();renderList();el.value=''}
+function showPanel(which){document.getElementById('welcome').classList.add('hidden');document.getElementById('chatview').classList.add('hidden');const p=document.getElementById('panel');p.classList.remove('hidden');document.getElementById('app').classList.add('chat-open');
+ if(which==='profile')p.innerHTML=`<h2>প্রোফাইল ও সেটিংস</h2><div class="avatar" style="width:76px;height:76px">${escapeHtml((user||'T')[0])}</div><p><b>${escapeHtml(user||'ব্যবহারকারী')}</b></p><label class="muted">নাম পরিবর্তন</label><input class="field" id="newName" value="${escapeHtml(user)}"><button class="primary" onclick="changeName()">সংরক্ষণ করুন</button><hr><p>Privacy ও Notification সেটিংস পরবর্তী সংস্করণে অনলাইন সার্ভিসের সঙ্গে যুক্ত হবে।</p><button class="secondary" onclick="logout()">লগ আউট</button>`;
+ else p.innerHTML=`<h2>নতুন চ্যাট</h2><p class="muted">ডেমোতে নতুন যোগাযোগ তৈরি করুন। বাস্তবে অন্য ব্যবহারকারীর সঙ্গে চ্যাট করতে অনলাইন ডেটাবেজ লাগবে।</p><input class="field" id="contactName" placeholder="ব্যক্তির নাম"><button class="primary" onclick="addContact()">চ্যাট তৈরি করুন</button>`;
+}
+function addContact(){const n=document.getElementById('contactName').value.trim();if(!n)return alert('নাম লিখুন');const id='u'+Date.now();data.unshift({id,name:n,type:'person',last:'নতুন চ্যাট'});save();renderList();openChat(id)}
+function newGroup(){const n=prompt('গ্রুপের নাম লিখুন');if(!n||!n.trim())return;const id='g'+Date.now();data.unshift({id,name:n.trim(),type:'group',last:'গ্রুপ তৈরি হয়েছে'});save();tab='groups';document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab==='groups'));renderList();openChat(id)}
+function addStatus(){const t=prompt('আপনার স্ট্যাটাস লিখুন');if(!t||!t.trim())return;const s=JSON.parse(localStorage.getItem('tanvirchat-status')||'[]');s.unshift({name:user||'আমি',text:t.trim()});localStorage.setItem('tanvirchat-status',JSON.stringify(s));renderList()}
+function changeName(){const n=document.getElementById('newName').value.trim();if(!n)return;user=n;localStorage.setItem('tanvirchat-user',n);alert('নাম আপডেট হয়েছে');showPanel('profile')}
+function logout(){if(!confirm('লগ আউট করবেন?'))return;localStorage.removeItem('tanvirchat-user');location.reload()}
+function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+renderList();
+</script>
+</body>
+</html>

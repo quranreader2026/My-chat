@@ -26,7 +26,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;border:0}
 .bubble.mine{background:#d9fdd3;align-self:flex-end}.time{display:block;text-align:right;font-size:10px;color:#667781;margin-top:5px}
 .composer{display:flex;align-items:center;gap:8px;padding:10px;background:#f0f2f5}.composer input{flex:1;min-width:0;border:0;outline:0;border-radius:24px;padding:13px 16px;background:#fff}.send{width:44px;height:44px;border-radius:50%;background:var(--green);color:#fff;font-size:19px}
 .hidden{display:none!important}.panel{padding:18px;overflow:auto;background:#fff;flex:1}.panel h2{margin-top:0;color:var(--green)}.field{display:block;width:100%;padding:12px;margin:8px 0 14px;border:1px solid #d7dcdf;border-radius:8px;outline-color:var(--green)}.primary{background:var(--green);color:#fff;border-radius:8px;padding:12px 16px;font-weight:700}.secondary{background:#e7f3f1;color:var(--green);border-radius:8px;padding:10px 13px;font-weight:700}.row{display:flex;gap:8px;align-items:center}.statusitem{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}.ring{border:3px solid #25a56a;padding:3px;border-radius:50%}.muted{color:var(--muted);font-size:13px}.empty{text-align:center;color:var(--muted);padding:35px 10px}
-.login{position:fixed;inset:0;background:#e9edef;display:grid;place-items:center;padding:18px;z-index:5}.loginbox{background:white;padding:25px;border-radius:14px;width:min(420px,100%);box-shadow:0 8px 35px #0002}.loginbox h1{color:var(--green);margin:0 0 8px}.loginbox p{color:var(--muted);line-height:1.5}
+.login{position:fixed;inset:0;background:#e9edef;display:grid;place-items:center;padding:18px;z-index:5}.loginbox{background:white;padding:25px;border-radius:14px;width:min(420px,100%);box-shadow:0 8px 35px #0002}
+.loginbox h1{color:var(--green);margin:0 0 8px}.loginbox p{color:var(--muted);line-height:1.5}
 @media(max-width:650px){.app{height:100dvh}.sidebar{width:100%;max-width:none;border:0}.main{display:none}.app.chat-open .sidebar{display:none}.app.chat-open .main{display:flex}.chathead .back{display:block!important}.top{height:58px}.sidebar .brand{font-size:19px}}
 .back{display:none}
 </style>
@@ -35,16 +36,11 @@ button,input,textarea{font:inherit}button{cursor:pointer;border:0}
 <div class="login" id="login">
  <div class="loginbox">
   <h1>My Chat</h1>
-  <p>ইমেইল ও পাসওয়ার্ড দিয়ে অ্যাকাউন্ট খুলুন অথবা লগ ইন করুন।</p>
-  <label class="muted">আপনার নাম (নতুন অ্যাকাউন্টের জন্য)</label>
-  <input class="field" id="loginName" placeholder="নাম লিখুন" maxlength="30">
-  <label class="muted">ইমেইল</label>
+  <p>Gmail লিখুন। আপনার ইমেইলে লগইন লিংক পাঠানো হবে। লিংক খুলে লগইন সম্পন্ন করুন—পাসওয়ার্ড লাগবে না।</p>
+  <label class="muted">Gmail / ইমেইল</label>
   <input class="field" id="loginEmail" type="email" placeholder="name@example.com" autocomplete="email">
-  <label class="muted">পাসওয়ার্ড</label>
-  <input class="field" id="loginPassword" type="password" placeholder="কমপক্ষে ৬ অক্ষর" autocomplete="current-password">
-  <button class="primary" style="width:100%;margin-bottom:9px" onclick="signUp()">নতুন অ্যাকাউন্ট খুলুন</button>
-  <button class="secondary" style="width:100%" onclick="signIn()">লগ ইন করুন</button>
-  <p class="muted" id="authMessage">Firebase দিয়ে আসল অ্যাকাউন্ট তৈরি হবে।</p>
+  <button class="primary" style="width:100%" onclick="sendLoginLink()">ইমেইলে লগইন লিংক পাঠান</button>
+  <p class="muted" id="authMessage">লিংক পাঠানোর পর একই ব্রাউজারে Gmail খুলে লিংকে চাপ দিন।</p>
  </div>
 </div>
 <div class="app" id="app">
@@ -68,8 +64,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;border:0}
 </div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, doc, setDoc, getDoc, updateDoc, collection, query, where, onSnapshot, addDoc, serverTimestamp, orderBy, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getAuth, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, setDoc, getDoc, updateDoc, collection, query, where, onSnapshot, addDoc, serverTimestamp, orderBy, getDocs, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const firebaseConfig = {
   apiKey: "AIzaSyCTkrYD31nErvvV5BMOo_mqSUjKD2I37tY",
   authDomain: "my-chat-5ae3a.firebaseapp.com",
@@ -80,23 +76,24 @@ const firebaseConfig = {
 };
 const fbApp=initializeApp(firebaseConfig),auth=getAuth(fbApp),db=getFirestore(fbApp);
 let user=null,profile=null,chats=[],active=null,tab='chats',stopChats=null,stopMessages=null,stopStatuses=null;
+const actionSettings={url:location.href.split('?')[0].split('#')[0],handleCodeInApp:true};
 function msg(text){document.getElementById('authMessage').textContent=text}
-window.signUp=async function(){
- const name=document.getElementById('loginName').value.trim(),email=document.getElementById('loginEmail').value.trim(),pass=document.getElementById('loginPassword').value;
- if(!name||!email||!pass){msg('নাম, ইমেইল ও পাসওয়ার্ড লিখুন।');return}
- if(pass.length<6){msg('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');return}
- try{const cred=await createUserWithEmailAndPassword(auth,email,pass);await setDoc(doc(db,'users',cred.user.uid),{uid:cred.user.uid,name,email:email.toLowerCase(),createdAt:serverTimestamp()});msg('অ্যাকাউন্ট তৈরি হয়েছে।')}
- catch(e){msg(firebaseError(e.code))}
+window.sendLoginLink=async function(){
+ const email=document.getElementById('loginEmail').value.trim().toLowerCase();
+ if(!email){msg('আপনার Gmail লিখুন।');return}
+ try{
+  await sendSignInLinkToEmail(auth,email,actionSettings);
+  localStorage.setItem('mychatEmailForSignIn',email);
+  msg('লগইন লিংক পাঠানো হয়েছে। Gmail খুলে My Chat-এর লিংকে চাপ দিন। একই ব্রাউজার/ডিভাইসে লিংক খুলুন।');
+ }catch(e){msg(firebaseError(e.code))}
 };
-window.signIn=async function(){
- const email=document.getElementById('loginEmail').value.trim(),pass=document.getElementById('loginPassword').value;
- if(!email||!pass){msg('ইমেইল ও পাসওয়ার্ড লিখুন।');return}
- msg('লগ ইন হচ্ছে, একটু অপেক্ষা করুন...');
- try{await signInWithEmailAndPassword(auth,email,pass)}
- catch(e){msg(firebaseError(e.code))}
-};
+if(isSignInWithEmailLink(auth,location.href)){
+ let email=localStorage.getItem('mychatEmailForSignIn');
+ if(!email)email=prompt('লগইন লিংকটি যে Gmail-এ পাঠানো হয়েছে, সেই ইমেইল লিখুন:');
+ if(email){signInWithEmailLink(auth,email.trim(),location.href).then(()=>{localStorage.removeItem('mychatEmailForSignIn');history.replaceState({},document.title,location.pathname)}).catch(e=>msg(firebaseError(e.code)))}
+}
 function firebaseError(code){
- const m={'auth/email-already-in-use':'এই ইমেইলে আগে অ্যাকাউন্ট আছে। লগ ইন করুন।','auth/invalid-email':'ইমেইল ঠিক নয়।','auth/weak-password':'আরও শক্ত পাসওয়ার্ড দিন।','auth/invalid-credential':'ইমেইল বা পাসওয়ার্ড ভুল।','auth/user-not-found':'অ্যাকাউন্ট পাওয়া যায়নি। আগে অ্যাকাউন্ট খুলুন।','auth/too-many-requests':'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে চেষ্টা করুন।','permission-denied':'Firebase Firestore Rules অনুমতি দিচ্ছে না।','auth/network-request-failed':'ইন্টারনেট সংযোগ পরীক্ষা করুন।'};
+ const m={'auth/invalid-email':'ইমেইল ঠিক নয়।','auth/too-many-requests':'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে চেষ্টা করুন।','auth/network-request-failed':'ইন্টারনেট সংযোগ পরীক্ষা করুন।','auth/unauthorized-continue-uri':'Firebase Console-এ এই সাইটের ডোমেইন Authorized domains-এ যোগ করুন।','auth/expired-action-code':'লগইন লিংকের মেয়াদ শেষ। নতুন লিংক নিন।','auth/invalid-action-code':'লিংকটি ভুল বা ইতিমধ্যে ব্যবহার হয়েছে। নতুন লিংক নিন।','permission-denied':'Firebase Firestore Rules অনুমতি দিচ্ছে না।'};
  return m[code]||('সমস্যা হয়েছে: '+code);
 }
 onAuthStateChanged(auth,async u=>{
@@ -104,9 +101,10 @@ onAuthStateChanged(auth,async u=>{
  if(!u){document.getElementById('login').classList.remove('hidden');document.getElementById('app').classList.remove('chat-open');if(stopChats)stopChats();if(stopMessages)stopMessages();return}
  try{
   const ref=doc(db,'users',u.uid),snap=await getDoc(ref);
-  profile=snap.exists()?snap.data():{uid:u.uid,name:u.email.split('@')[0],email:u.email};
+  profile=snap.exists()?snap.data():{uid:u.uid,name:u.email.split('@')[0],email:u.email.toLowerCase(),username:'',usernameLower:''};
   if(!snap.exists())await setDoc(ref,profile);
   document.getElementById('login').classList.add('hidden');document.getElementById('app').classList.remove('chat-open');
+  if(!profile.username){showPanel('setUserId');}
   if(stopChats)stopChats();
   stopChats=onSnapshot(query(collection(db,'chats'),where('participants','array-contains',u.uid)),s=>{chats=s.docs.map(d=>({id:d.id,...d.data()}));renderList()},e=>msg('চ্যাট লোড সমস্যা: '+e.code));
   renderList();
@@ -117,7 +115,7 @@ window.renderList=function(){
  const q=(document.getElementById('search').value||'').toLowerCase(),list=document.getElementById('list');
  if(tab==='status'){renderStatusList(list);return}
  const items=chats.filter(x=>(tab==='groups'?x.type==='group':x.type!=='group')&&(x.name||otherName(x)).toLowerCase().includes(q));
- list.innerHTML=items.map(x=>`<div class="person ${active===x.id?'selected':''}" onclick="openChat('${x.id}')"><div class="avatar">${escapeHtml((x.name||otherName(x))[0]||'M')}</div><div class="personinfo"><div class="personname">${escapeHtml(x.name||otherName(x))}</div><div class="preview">${escapeHtml(x.lastMessage||'নতুন চ্যাট')}</div></div></div>`).join('')||'<div class="empty">এখনো কোনো চ্যাট নেই। ✎ চাপ দিয়ে ইমেইল দিয়ে কাউকে খুঁজুন।</div>';
+ list.innerHTML=items.map(x=>`<div class="person ${active===x.id?'selected':''}" onclick="openChat('${x.id}')"><div class="avatar">${escapeHtml((x.name||otherName(x))[0]||'M')}</div><div class="personinfo"><div class="personname">${escapeHtml(x.name||otherName(x))}</div><div class="preview">${escapeHtml(x.lastMessage||'নতুন চ্যাট')}</div></div></div>`).join('')||'<div class="empty">এখনো কোনো চ্যাট নেই। ✎ চাপ দিয়ে User ID দিয়ে কাউকে খুঁজুন।</div>';
 };
 function otherName(c){if(c.type==='group')return c.name||'গ্রুপ';const other=(c.participants||[]).find(x=>x!==user.uid);return c.participantNames?.[other]||'চ্যাট'}
 window.openChat=function(id){active=id;const c=chats.find(x=>x.id===id);if(!c)return;document.getElementById('app').classList.add('chat-open');document.getElementById('welcome').classList.add('hidden');document.getElementById('panel').classList.add('hidden');document.getElementById('chatview').classList.remove('hidden');document.getElementById('chatName').textContent=c.name||otherName(c);document.getElementById('chatAvatar').textContent=(c.name||otherName(c))[0];document.getElementById('chatSub').textContent=c.type==='group'?'গ্রুপ চ্যাট':'অনলাইন চ্যাট';if(stopMessages)stopMessages();stopMessages=onSnapshot(query(collection(db,'chats',id,'messages'),orderBy('createdAt','asc')),s=>renderMessages(s.docs.map(d=>d.data())),e=>alert('মেসেজ লোড সমস্যা: '+e.code));renderList()};
@@ -125,10 +123,38 @@ function renderMessages(ms){const box=document.getElementById('messages');box.in
 window.sendMessage=async function(){const input=document.getElementById('messageInput'),v=input.value.trim();if(!v||!active||!user)return;input.value='';try{await addDoc(collection(db,'chats',active,'messages'),{text:v,senderId:user.uid,senderName:profile.name,createdAt:serverTimestamp()});await updateDoc(doc(db,'chats',active),{lastMessage:v,lastAt:serverTimestamp()})}catch(e){alert('মেসেজ পাঠানো যায়নি। Firestore Rules পরীক্ষা করুন। '+e.code)}};
 window.closeChat=function(){document.getElementById('app').classList.remove('chat-open');document.getElementById('chatview').classList.add('hidden');document.getElementById('welcome').classList.remove('hidden');active=null;if(stopMessages)stopMessages();renderList()};
 window.showPanel=function(which){document.getElementById('welcome').classList.add('hidden');document.getElementById('chatview').classList.add('hidden');const p=document.getElementById('panel');p.classList.remove('hidden');document.getElementById('app').classList.add('chat-open');
- if(which==='profile'){p.innerHTML=`<h2>প্রোফাইল ও সেটিংস</h2><div class="avatar" style="width:76px;height:76px">${escapeHtml((profile?.name||'M')[0])}</div><p><b>${escapeHtml(profile?.name||'ব্যবহারকারী')}</b></p><p class="muted">${escapeHtml(profile?.email||'')}</p><label class="muted">নাম পরিবর্তন</label><input class="field" id="newName" value="${escapeHtml(profile?.name||'')}"><button class="primary" onclick="changeName()">সংরক্ষণ করুন</button><hr><button class="secondary" onclick="logout()">লগ আউট</button>`}
- else{p.innerHTML=`<h2>নতুন চ্যাট</h2><p class="muted">যার সঙ্গে চ্যাট করবেন, তার My Chat-এ নিবন্ধিত ইমেইল লিখুন।</p><input class="field" id="contactEmail" type="email" placeholder="বন্ধুর ইমেইল"><button class="primary" onclick="addContact()">ব্যবহারকারী খুঁজুন ও চ্যাট শুরু করুন</button><p class="muted">ব্যবহারকারীকে আগে My Chat-এ অ্যাকাউন্ট খুলতে হবে।</p>`}
+ if(which==='profile'){p.innerHTML=`<h2>প্রোফাইল ও সেটিংস</h2><div class="avatar" style="width:76px;height:76px">${escapeHtml((profile?.name||'M')[0])}</div><p><b>${escapeHtml(profile?.name||'ব্যবহারকারী')}</b></p><p class="muted">${escapeHtml(profile?.email||'')}</p><p><b>আপনার User ID:</b> ${escapeHtml(profile?.username||'এখনো সেট করেননি')}</p><button class="secondary" onclick="copyUserId()">User ID Copy</button><hr><label class="muted">নাম পরিবর্তন</label><input class="field" id="newName" value="${escapeHtml(profile?.name||'')}"><button class="primary" onclick="changeName()">সংরক্ষণ করুন</button><hr><button class="secondary" onclick="logout()">লগ আউট</button>`}
+ else if(which==='setUserId'){p.innerHTML=`<h2>আপনার User ID তৈরি করুন</h2><p>অন্যরা এই ID দিয়ে আপনাকে খুঁজে পাবে। ইংরেজি অক্ষর ও সংখ্যা ব্যবহার করুন (৩–২০ অক্ষর)।</p><label class="muted">User ID</label><input class="field" id="newUserId" placeholder="যেমন Tanvir100" maxlength="20"><button class="primary" onclick="saveUserId()">User ID সংরক্ষণ করুন</button><p class="muted" id="uidMessage">একবার সেট করলে ID আপনার অ্যাকাউন্টে থাকবে।</p><button class="secondary" onclick="logout()">লগ আউট</button>`}
+ else{p.innerHTML=`<h2>User ID দিয়ে নতুন চ্যাট</h2><p class="muted">বন্ধুর My Chat User ID লিখুন।</p><input class="field" id="contactUserId" placeholder="যেমন Tanvir100"><button class="primary" onclick="addContact()">ব্যবহারকারী খুঁজুন ও চ্যাট শুরু করুন</button><p class="muted">বন্ধুকেও আগে My Chat-এ অ্যাকাউন্ট খুলে User ID সেট করতে হবে।</p>`}
 };
-window.addContact=async function(){const email=document.getElementById('contactEmail').value.trim().toLowerCase();if(!email)return alert('ইমেইল লিখুন');if(email===user.email.toLowerCase())return alert('নিজের সঙ্গে চ্যাট করা যাবে না।');try{const s=await getDocs(query(collection(db,'users'),where('email','==',email)));if(s.empty)return alert('এই ইমেইলে কোনো My Chat ব্যবহারকারী পাওয়া যায়নি।');const other=s.docs[0].data().uid,ids=[user.uid,other].sort(),id='dm_'+ids.join('_'),names={[user.uid]:profile.name,[other]:s.docs[0].data().name};await setDoc(doc(db,'chats',id),{type:'person',participants:ids,participantNames:names,lastMessage:'চ্যাট শুরু হয়েছে',lastAt:serverTimestamp()},{merge:true});document.getElementById('panel').classList.add('hidden');renderList();setTimeout(()=>openChat(id),300)}catch(e){alert('ব্যবহারকারী খুঁজতে সমস্যা হয়েছে: '+e.code)}};
+window.saveUserId=async function(){
+ const raw=(document.getElementById('newUserId')?.value||'').trim(),lower=raw.toLowerCase(),m=document.getElementById('uidMessage');
+ if(!/^[a-zA-Z0-9_]{3,20}$/.test(raw)){m.textContent='৩–২০ অক্ষর ব্যবহার করুন: ইংরেজি অক্ষর, সংখ্যা বা underscore।';return}
+ if(lower==='admin'||lower==='support'||lower==='mychat'){m.textContent='এই ID ব্যবহার করা যাবে না। অন্য ID দিন।';return}
+ try{
+  await runTransaction(db,async tx=>{
+   const userRef=doc(db,'users',user.uid),claimRef=doc(db,'userIds',lower);
+   const claim=await tx.get(claimRef),own=await tx.get(userRef);
+   if(claim.exists()&&claim.data().uid!==user.uid)throw new Error('ID_TAKEN');
+   if(own.exists()&&own.data().usernameLower&&own.data().usernameLower!==lower)throw new Error('ID_ALREADY_SET');
+   tx.set(claimRef,{uid:user.uid,username:raw,createdAt:serverTimestamp()});
+   tx.set(userRef,{uid:user.uid,name:profile.name||user.email.split('@')[0],email:user.email.toLowerCase(),username:raw,usernameLower:lower},{merge:true});
+  });
+  profile.username=raw;profile.usernameLower=lower;msg('User ID সংরক্ষণ হয়েছে।');alert('আপনার User ID: '+raw);showPanel('profile');
+ }catch(e){m.textContent=e.message==='ID_TAKEN'?'এই User ID অন্য কেউ ব্যবহার করছে। নতুন ID দিন।':e.message==='ID_ALREADY_SET'?'আপনার User ID আগে থেকেই সেট করা আছে।':'সংরক্ষণ সমস্যা: '+(e.code||e.message)}
+};
+window.copyUserId=function(){if(!profile?.username)return alert('আগে User ID সেট করুন।');navigator.clipboard?.writeText(profile.username).then(()=>alert('User ID কপি হয়েছে।')).catch(()=>prompt('কপি করুন:',profile.username))};
+window.addContact=async function(){
+ const raw=(document.getElementById('contactUserId')?.value||'').trim(),lower=raw.toLowerCase();if(!raw)return alert('বন্ধুর User ID লিখুন');if(lower===profile.usernameLower)return alert('নিজের সঙ্গে চ্যাট করা যাবে না।');
+ try{
+  const claimSnap=await getDoc(doc(db,'userIds',lower));if(!claimSnap.exists())return alert('এই User ID-তে কোনো My Chat ব্যবহারকারী পাওয়া যায়নি।');
+  const other=claimSnap.data().uid;if(other===user.uid)return alert('নিজের সঙ্গে চ্যাট করা যাবে না।');
+  const otherSnap=await getDoc(doc(db,'users',other));if(!otherSnap.exists())return alert('ব্যবহারকারীর প্রোফাইল পাওয়া যায়নি।');
+  const ids=[user.uid,other].sort(),id='dm_'+ids.join('_'),names={[user.uid]:profile.name,[other]:otherSnap.data().name};
+  await setDoc(doc(db,'chats',id),{type:'person',participants:ids,participantNames:names,lastMessage:'চ্যাট শুরু হয়েছে',lastAt:serverTimestamp()},{merge:true});
+  document.getElementById('panel').classList.add('hidden');renderList();setTimeout(()=>openChat(id),300);
+ }catch(e){alert('ব্যবহারকারী খুঁজতে সমস্যা হয়েছে: '+e.code)}
+};
 window.newGroup=async function(){if(!user)return;const name=prompt('গ্রুপের নাম লিখুন');if(!name||!name.trim())return;const id='group_'+Date.now();await setDoc(doc(db,'chats',id),{type:'group',name:name.trim(),participants:[user.uid],participantNames:{[user.uid]:profile.name},lastMessage:'গ্রুপ তৈরি হয়েছে',lastAt:serverTimestamp()});tab='groups';document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab==='groups'));renderList();openChat(id);alert('গ্রুপ তৈরি হয়েছে। আপাতত এতে আপনি একাই আছেন; সদস্য যোগের সুবিধা পরে যুক্ত হবে।')};
 window.changeName=async function(){const n=document.getElementById('newName').value.trim();if(!n)return;try{await updateDoc(doc(db,'users',user.uid),{name:n});profile.name=n;alert('নাম আপডেট হয়েছে');showPanel('profile')}catch(e){alert('নাম বদলানো যায়নি: '+e.code)}};
 window.logout=async function(){if(!confirm('লগ আউট করবেন?'))return;await signOut(auth);location.reload()};
